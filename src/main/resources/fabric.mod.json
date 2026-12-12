@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "combatassist",
+  "version": "${version}",
+  "name": "CombatAssist",
+  "description": "Configurable combat assist utility with Aimbot and AutoMace.",
+  "authors": [
+    "Aymyn"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.combatassist.CombatAssistClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": ">=26.4"
+  }
+}
