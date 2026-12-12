@@ -4,8 +4,8 @@ import com.combatassist.config.CombatAssistConfig;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.network.chat.Component;
 
 public class CombatAssistCommand {
@@ -14,15 +14,15 @@ public class CombatAssistCommand {
                 registerCommands(dispatcher));
     }
 
-    private static void registerCommands(CommandDispatcher<ClientCommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("combatassist")
-                .then(Commands.literal("reload")
+    private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        dispatcher.register(ClientCommands.literal("combatassist")
+                .then(ClientCommands.literal("reload")
                         .executes(ctx -> {
                             CombatAssistConfig.load();
                             ctx.getSource().sendFeedback(Component.literal("Config reloaded"));
                             return 1;
                         }))
-                .then(Commands.literal("aimbot")
+                .then(ClientCommands.literal("aimbot")
                         .executes(ctx -> {
                             CombatAssistConfig cfg = CombatAssistConfig.get();
                             cfg.toggleAimbot();
@@ -31,7 +31,7 @@ public class CombatAssistCommand {
                             );
                             return 1;
                         }))
-                .then(Commands.literal("mace")
+                .then(ClientCommands.literal("mace")
                         .executes(ctx -> {
                             CombatAssistConfig cfg = CombatAssistConfig.get();
                             cfg.toggleAutoMace();
@@ -40,8 +40,8 @@ public class CombatAssistCommand {
                             );
                             return 1;
                         }))
-                .then(Commands.literal("range")
-                        .then(Commands.argument("value", DoubleArgumentType.doubleArg(1.0, 8.0))
+                .then(ClientCommands.literal("range")
+                        .then(ClientCommands.argument("value", DoubleArgumentType.doubleArg(1.0, 8.0))
                                 .executes(ctx -> {
                                     double value = DoubleArgumentType.getDouble(ctx, "value");
                                     CombatAssistConfig cfg = CombatAssistConfig.get();
@@ -52,7 +52,7 @@ public class CombatAssistCommand {
                                     );
                                     return 1;
                                 })))
-                .then(Commands.literal("status")
+                .then(ClientCommands.literal("status")
                         .executes(ctx -> {
                             CombatAssistConfig cfg = CombatAssistConfig.get();
                             ctx.getSource().sendFeedback(Component.literal(
