@@ -1,62 +1,31 @@
-plugins {
-    id 'net.fabricmc.fabric-loom' version "${project.loom_version}"
-    id 'maven-publish'
-}
+name: Build CombatAssist
 
-version = project.mod_version
-group = project.maven_group
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
 
-base {
-    archivesName.set(project.archives_base_name)
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-repositories {
-    mavenCentral()
-    maven {
-        name = 'Fabric'
-        url = 'https://maven.fabricmc.net/'
-    }
-}
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
 
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc:fabric-api:${project.fabric_api_version}"
-}
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-loom {
-    splitEnvironmentSourceSets()
+      - name: Build mod jar
+        run: ./gradlew build --no-daemon
 
-    mods {
-        "combatassist" {
-            sourceSet sourceSets.main
-            sourceSet sourceSets.client
-        }
-    }
-}
-
-processResources {
-    inputs.property "version", project.version
-
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
-    }
-}
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-    withSourcesJar()
-}
-
-tasks.withType(JavaCompile).configureEach {
-    it.options.release = 25
-    it.options.encoding = "UTF-8"
-}
-
-jar {
-    from("LICENSE") {
-        rename { "${it}_${project.base.archivesName.get()}" }
-    }
-}
+      - name: Upload built jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: combatassist-jar
+          path: build/libs/*.jar
