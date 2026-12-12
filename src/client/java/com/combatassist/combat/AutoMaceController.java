@@ -3,7 +3,6 @@ package com.combatassist.combat;
 import com.combatassist.config.CombatAssistConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -59,7 +58,6 @@ public class AutoMaceController {
 
         if (attackCooldownTicks <= 0 && player.getAttackStrengthScale(0.5f) >= 0.9f) {
             client.gameMode.attack(player, target);
-            player.swing(InteractionHand.MAIN_HAND);
             attackCooldownTicks = 4;
         }
     }
