@@ -18,8 +18,15 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Gradle wrapper if missing
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 9.8.0 --distribution-type bin
+          fi
+          chmod +x gradlew
 
       - name: Build mod jar
         run: ./gradlew build --no-daemon
@@ -29,4 +36,3 @@ jobs:
         with:
           name: combatassist-jar
           path: build/libs/*.jar
-          
