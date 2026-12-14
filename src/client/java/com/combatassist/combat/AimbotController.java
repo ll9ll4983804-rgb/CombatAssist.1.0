@@ -12,7 +12,7 @@ import java.util.Comparator;
 
 public class AimbotController {
 
-    private static final double AIMBOT_RANGE = 6.0;
+    private static final double AIMBOT_RANGE = 3.0;
     private static final boolean PLAYERS_ONLY = false;
     private static final float AIMBOT_SPEED = 8.0f;
 
