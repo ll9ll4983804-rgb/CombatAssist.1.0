@@ -1,15 +1,14 @@
 package com.combatassist;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * Registers the Combat Assist keys through Fabric API using KeyMappingHelper
- * for modern Minecraft versions.
- */
 public class CombatAssistClientKeybinds implements ClientModInitializer {
     public static final KeyMapping.Category CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("combatassist", "combatassist"));
@@ -17,6 +16,8 @@ public class CombatAssistClientKeybinds implements ClientModInitializer {
     public static KeyMapping toggleAutoMace;
     public static KeyMapping toggleAimbot;
     public static KeyMapping toggleAutoShield;
+
+    public static boolean aimbotEnabled = false;
 
     private static boolean registered = false;
 
@@ -39,5 +40,17 @@ public class CombatAssistClientKeybinds implements ClientModInitializer {
 
         toggleAutoShield = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.combatassist.toggle_autoshield", GLFW.GLFW_KEY_H, CATEGORY));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (toggleAimbot.consumeClick()) {
+                aimbotEnabled = !aimbotEnabled;
+                if (client.player != null) {
+                    client.player.displayClientMessage(
+                            Component.literal("Aimbot: " + (aimbotEnabled ? "ON" : "OFF")),
+                            false
+                    );
+                }
+            }
+        });
     }
 }
