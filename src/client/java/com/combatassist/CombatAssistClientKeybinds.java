@@ -1,66 +1,39 @@
 package com.combatassist;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
-public class CombatAssistClientKeybinds {
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(
-            Identifier.fromNamespaceAndPath("combatassist", "combatassist")
-    );
+public class CombatAssistClientKeybinds implements ClientModInitializer {
+    public static final KeyMapping.Category CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("combatassist", "combatassist"));
 
     public static KeyMapping toggleAutoMace;
     public static KeyMapping toggleAimbot;
     public static KeyMapping toggleAutoShield;
 
+    private static boolean registered = false;
+
+    @Override
     public void onInitializeClient() {
         register();
     }
 
-    public static void register() {
-        toggleAutoMace = new KeyMapping(
-                "key.combatassist.toggle_automace",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_R,
-                CATEGORY
-        );
-
-        toggleAimbot = new KeyMapping(
-                "key.combatassist.toggle_aimbot",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_G,
-                CATEGORY
-        );
-
-        toggleAutoShield = new KeyMapping(
-                "key.combatassist.toggle_autoshield",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_H,
-                CATEGORY
-        );
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.options != null && mc.options.keyMappings != null) {
-            List<KeyMapping> keys = new ArrayList<>(Arrays.asList(mc.options.keyMappings));
-            if (!keys.contains(toggleAutoMace)) {
-                keys.add(toggleAutoMace);
-            }
-            if (!keys.contains(toggleAimbot)) {
-                keys.add(toggleAimbot);
-            }
-            if (!keys.contains(toggleAutoShield)) {
-                keys.add(toggleAutoShield);
-            }
-            try {
-                java.lang.reflect.Field field = mc.options.getClass().getField("keyMappings");
-                field.set(mc.options, keys.toArray(new KeyMapping[0]));
-            } catch (Exception ignored) {
-            }
+    public static synchronized void register() {
+        if (registered) {
+            return;
         }
+        registered = true;
+
+        toggleAutoMace = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.combatassist.toggle_automace", GLFW.GLFW_KEY_R, CATEGORY));
+
+        toggleAimbot = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.combatassist.toggle_aimbot", GLFW.GLFW_KEY_G, CATEGORY));
+
+        toggleAutoShield = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.combatassist.toggle_autoshield", GLFW.GLFW_KEY_H, CATEGORY));
     }
 }
