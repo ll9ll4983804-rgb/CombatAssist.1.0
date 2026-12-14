@@ -1,7 +1,6 @@
 package com.combatassist.combat;
 
 import com.combatassist.CombatAssistClientKeybinds;
-import com.combatassist.config.CombatAssistConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -12,6 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
 
 public class AimbotController {
+
+    private static final double AIMBOT_RANGE = 6.0;
+    private static final boolean PLAYERS_ONLY = false;
+    private static final float AIMBOT_SPEED = 8.0f;
 
     private static LivingEntity currentTarget;
 
@@ -31,40 +34,33 @@ public class AimbotController {
             return;
         }
 
-        CombatAssistConfig config = CombatAssistConfig.get();
-        if (!config.aimbotEnabled) {
-            currentTarget = null;
-            return;
-        }
-
-        LivingEntity target = findBestTarget(player, config);
+        LivingEntity target = findBestTarget(player);
         currentTarget = target;
         if (target == null) {
             return;
         }
 
-        smoothAimAt(player, target, config);
+        smoothAimAt(player, target);
     }
 
-    private static LivingEntity findBestTarget(LocalPlayer player, CombatAssistConfig config) {
-        double maxRangeSq = config.aimbotRange * config.aimbotRange;
+    private static LivingEntity findBestTarget(LocalPlayer player) {
+        double maxRangeSq = AIMBOT_RANGE * AIMBOT_RANGE;
         Vec3 eyePos = player.getEyePosition(1.0f);
 
         return player.level().getEntitiesOfClass(
                         LivingEntity.class,
-                        player.getBoundingBox().inflate(config.aimbotRange),
-                        entity -> isValidTarget(player, entity, eyePos, maxRangeSq, config)
+                        player.getBoundingBox().inflate(AIMBOT_RANGE),
+                        entity -> isValidTarget(player, entity, eyePos, maxRangeSq)
                 ).stream()
-                .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(player)))
+                .min(Comparator.comparingDouble((LivingEntity entity) -> entity.distanceToSqr(player)))
                 .orElse(null);
     }
 
-    private static boolean isValidTarget(LocalPlayer player, LivingEntity entity, Vec3 eyePos,
-                                         double maxRangeSq, CombatAssistConfig config) {
+    private static boolean isValidTarget(LocalPlayer player, LivingEntity entity, Vec3 eyePos, double maxRangeSq) {
         if (entity == player || !entity.isAlive() || entity.isSpectator()) {
             return false;
         }
-        if (config.playersOnly && !(entity instanceof Player)) {
+        if (PLAYERS_ONLY && !(entity instanceof Player)) {
             return false;
         }
         if (entity.distanceToSqr(eyePos) > maxRangeSq) {
@@ -73,7 +69,7 @@ public class AimbotController {
         return player.hasLineOfSight(entity);
     }
 
-    private static void smoothAimAt(LocalPlayer player, LivingEntity target, CombatAssistConfig config) {
+    private static void smoothAimAt(LocalPlayer player, LivingEntity target) {
         Vec3 eyePos = player.getEyePosition(1.0f);
         Vec3 targetPos = target.position().add(0.0, target.getBbHeight() * 0.65, 0.0);
         Vec3 delta = targetPos.subtract(eyePos);
@@ -85,9 +81,8 @@ public class AimbotController {
         float yawDiff = Mth.wrapDegrees(desiredYaw - player.getYRot());
         float pitchDiff = Mth.wrapDegrees(desiredPitch - player.getXRot());
 
-        float maxStep = config.aimbotSpeed;
-        float yawStep = Mth.clamp(yawDiff, -maxStep, maxStep);
-        float pitchStep = Mth.clamp(pitchDiff, -maxStep, maxStep);
+        float yawStep = Mth.clamp(yawDiff, -AIMBOT_SPEED, AIMBOT_SPEED);
+        float pitchStep = Mth.clamp(pitchDiff, -AIMBOT_SPEED, AIMBOT_SPEED);
 
         player.setYRot(player.getYRot() + yawStep);
         player.setXRot(Mth.clamp(player.getXRot() + pitchStep, -90.0f, 90.0f));
