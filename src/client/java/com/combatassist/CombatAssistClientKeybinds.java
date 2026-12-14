@@ -1,11 +1,15 @@
 package com.combatassist;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
+/**
+ * Registers the Combat Assist keys through Fabric API using KeyMappingHelper
+ * for modern Minecraft versions.
+ */
 public class CombatAssistClientKeybinds implements ClientModInitializer {
     public static final KeyMapping.Category CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("combatassist", "combatassist"));
