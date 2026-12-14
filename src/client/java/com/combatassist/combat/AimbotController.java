@@ -1,5 +1,6 @@
 package com.combatassist.combat;
 
+import com.combatassist.CombatAssistClientKeybinds;
 import com.combatassist.config.CombatAssistConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -11,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
 
 public class AimbotController {
+
     private static LivingEntity currentTarget;
 
     public static LivingEntity getCurrentTarget() {
@@ -20,6 +22,11 @@ public class AimbotController {
     public static void tick(Minecraft client) {
         LocalPlayer player = client.player;
         if (player == null || client.level == null) {
+            currentTarget = null;
+            return;
+        }
+
+        if (!CombatAssistClientKeybinds.aimbotEnabled) {
             currentTarget = null;
             return;
         }
@@ -36,56 +43,53 @@ public class AimbotController {
             return;
         }
 
-        aimAtEntity(player, target, config.aimSpeedDegPerTick);
+        smoothAimAt(player, target, config);
     }
 
     private static LivingEntity findBestTarget(LocalPlayer player, CombatAssistConfig config) {
-        double maxRange = config.targetRange;
-        double maxRangeSq = maxRange * maxRange;
+        double maxRangeSq = config.aimbotRange * config.aimbotRange;
+        Vec3 eyePos = player.getEyePosition(1.0f);
 
-        return clientLevelEntities(player).stream()
-                .filter(entity -> entity != player)
-                .filter(entity -> entity instanceof LivingEntity)
-                .map(entity -> (LivingEntity) entity)
-                .filter(LivingEntity::isAlive)
-                .filter(entity -> !entity.isSpectator())
-                .filter(entity -> !(entity instanceof Player p && p.isCreative()))
-                .filter(entity -> player.distanceToSqr(entity) <= maxRangeSq)
-                .filter(entity -> !config.requireLineOfSight || player.hasLineOfSight(entity))
-                .min(Comparator.comparingDouble(player::distanceToSqr))
+        return player.level().getEntitiesOfClass(
+                        LivingEntity.class,
+                        player.getBoundingBox().inflate(config.aimbotRange),
+                        entity -> isValidTarget(player, entity, eyePos, maxRangeSq, config)
+                ).stream()
+                .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(player)))
                 .orElse(null);
     }
 
-    private static java.util.List<net.minecraft.world.entity.Entity> clientLevelEntities(LocalPlayer player) {
-        return player.level().getEntities(
-                player,
-                player.getBoundingBox().inflate(CombatAssistConfig.get().targetRange + 1.0)
-        );
+    private static boolean isValidTarget(LocalPlayer player, LivingEntity entity, Vec3 eyePos,
+                                         double maxRangeSq, CombatAssistConfig config) {
+        if (entity == player || !entity.isAlive() || entity.isSpectator()) {
+            return false;
+        }
+        if (config.playersOnly && !(entity instanceof Player)) {
+            return false;
+        }
+        if (entity.distanceToSqr(eyePos) > maxRangeSq) {
+            return false;
+        }
+        return player.hasLineOfSight(entity);
     }
 
-    private static void aimAtEntity(LocalPlayer player, LivingEntity target, float maxStepDeg) {
+    private static void smoothAimAt(LocalPlayer player, LivingEntity target, CombatAssistConfig config) {
         Vec3 eyePos = player.getEyePosition(1.0f);
         Vec3 targetPos = target.position().add(0.0, target.getBbHeight() * 0.65, 0.0);
         Vec3 delta = targetPos.subtract(eyePos);
 
-        double horizDist = Math.hypot(delta.x, delta.z);
-        float desiredYaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
-        float desiredPitch = (float) (-Math.toDegrees(Math.atan2(delta.y, horizDist)));
+        double horizontalDist = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float desiredYaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0f);
+        float desiredPitch = (float) (-Math.toDegrees(Math.atan2(delta.y, horizontalDist)));
 
-        float currentYaw = player.getYRot();
-        float currentPitch = player.getXRot();
+        float yawDiff = Mth.wrapDegrees(desiredYaw - player.getYRot());
+        float pitchDiff = Mth.wrapDegrees(desiredPitch - player.getXRot());
 
-        float yawDiff = Mth.wrapDegrees(desiredYaw - currentYaw);
-        float pitchDiff = Mth.wrapDegrees(desiredPitch - currentPitch);
+        float maxStep = config.aimbotSpeed;
+        float yawStep = Mth.clamp(yawDiff, -maxStep, maxStep);
+        float pitchStep = Mth.clamp(pitchDiff, -maxStep, maxStep);
 
-        float clampedYawStep = clamp(yawDiff, -maxStepDeg, maxStepDeg);
-        float clampedPitchStep = clamp(pitchDiff, -maxStepDeg, maxStepDeg);
-
-        player.setYRot(currentYaw + clampedYawStep);
-        player.setXRot(clamp(currentPitch + clampedPitchStep, -90.0f, 90.0f));
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
+        player.setYRot(player.getYRot() + yawStep);
+        player.setXRot(Mth.clamp(player.getXRot() + pitchStep, -90.0f, 90.0f));
     }
 }
