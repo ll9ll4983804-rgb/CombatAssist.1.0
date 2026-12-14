@@ -6,10 +6,13 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class CombatAssistClientKeybinds {
-    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category("key.categories.combatassist");
+    public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(
+            Identifier.fromNamespaceAndPath("combatassist", "combatassist")
+    );
 
     public static KeyMapping toggleAutoMace;
     public static KeyMapping toggleAimbot;
@@ -42,18 +45,22 @@ public class CombatAssistClientKeybinds {
         );
 
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.options != null) {
+        if (mc != null && mc.options != null && mc.options.keyMappings != null) {
             List<KeyMapping> keys = new ArrayList<>(Arrays.asList(mc.options.keyMappings));
-            addIfMissing(keys, toggleAutoMace);
-            addIfMissing(keys, toggleAimbot);
-            addIfMissing(keys, toggleAutoShield);
-            mc.options.keyMappings = keys.toArray(new KeyMapping[0]);
-        }
-    }
-
-    private static void addIfMissing(List<KeyMapping> keys, KeyMapping mapping) {
-        if (!keys.contains(mapping)) {
-            keys.add(mapping);
+            if (!keys.contains(toggleAutoMace)) {
+                keys.add(toggleAutoMace);
+            }
+            if (!keys.contains(toggleAimbot)) {
+                keys.add(toggleAimbot);
+            }
+            if (!keys.contains(toggleAutoShield)) {
+                keys.add(toggleAutoShield);
+            }
+            try {
+                java.lang.reflect.Field field = mc.options.getClass().getField("keyMappings");
+                field.set(mc.options, keys.toArray(new KeyMapping[0]));
+            } catch (Exception ignored) {
+            }
         }
     }
 }
