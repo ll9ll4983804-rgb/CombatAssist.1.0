@@ -3,7 +3,6 @@ package com.combatassist.combat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -54,7 +53,6 @@ public final class AutoMaceController {
 
         if (pendingStrike && distanceToTarget <= STRIKE_RANGE && cooldown >= 0.98f) {
             client.gameMode.attack(player, target);
-            player.swing(InteractionHand.MAIN_HAND);
             pendingStrike = false;
         }
     }
@@ -73,10 +71,14 @@ public final class AutoMaceController {
     }
 
     private static Vec3 closestPointOnBox(Vec3 from, AABB box) {
-        double x = Mth.clamp(from.x, box.minX, box.maxX);
-        double y = Mth.clamp(from.y, box.minY + (box.maxY - box.minY) * 0.5, box.maxY);
-        double z = Mth.clamp(from.z, box.minZ, box.maxZ);
+        double x = clamp(from.x, box.minX, box.maxX);
+        double y = clamp(from.y, box.minY + (box.maxY - box.minY) * 0.5, box.maxY);
+        double z = clamp(from.z, box.minZ, box.maxZ);
         return new Vec3(x, y, z);
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static void lookAt(LocalPlayer player, Vec3 eyePos, Vec3 targetPos) {
