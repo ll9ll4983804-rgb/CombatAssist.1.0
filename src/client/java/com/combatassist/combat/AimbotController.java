@@ -81,10 +81,14 @@ public class AimbotController {
         float yawDiff = Mth.wrapDegrees(desiredYaw - player.getYRot());
         float pitchDiff = Mth.wrapDegrees(desiredPitch - player.getXRot());
 
-        float yawStep = Mth.clamp(yawDiff, -AIMBOT_SPEED, AIMBOT_SPEED);
-        float pitchStep = Mth.clamp(pitchDiff, -AIMBOT_SPEED, AIMBOT_SPEED);
+        float yawStep = clamp(yawDiff, -AIMBOT_SPEED, AIMBOT_SPEED);
+        float pitchStep = clamp(pitchDiff, -AIMBOT_SPEED, AIMBOT_SPEED);
 
         player.setYRot(player.getYRot() + yawStep);
-        player.setXRot(Mth.clamp(player.getXRot() + pitchStep, -90.0f, 90.0f));
+        player.setXRot(clamp(player.getXRot() + pitchStep, -90.0f, 90.0f));
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 }
