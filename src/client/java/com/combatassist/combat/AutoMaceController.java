@@ -51,7 +51,7 @@ public final class AutoMaceController {
         double distanceToTarget = player.distanceTo(target);
         float cooldown = player.getAttackStrengthScale(0.0f);
 
-        if (pendingStrike && distanceToTarget <= STRIKE_RANGE && cooldown >= 0.98f) {
+        if (pendingStrike && distanceToTarget <= STRIKE_RANGE && cooldown >= 0.0f) {
             client.gameMode.attack(player, target);
             pendingStrike = false;
         }
