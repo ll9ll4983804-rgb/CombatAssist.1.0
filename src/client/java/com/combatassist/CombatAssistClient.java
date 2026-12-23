@@ -17,6 +17,7 @@ public class CombatAssistClient implements ClientModInitializer {
     private static final AutoMaceController AUTO_MACE_CONTROLLER = new AutoMaceController();
 
     public static boolean aimbotEnabled = true;
+    public static boolean autoMaceEnabled = true;
 
     @Override
     public void onInitializeClient() {
@@ -33,6 +34,6 @@ public class CombatAssistClient implements ClientModInitializer {
         }
 
         AIMBOT_CONTROLLER.tick(client, aimbotEnabled);
-        AUTO_MACE_CONTROLLER.tick(client, CombatAssistClientKeybinds.autoMaceEnabled);
+        AUTO_MACE_CONTROLLER.tick(client, autoMaceEnabled);
     }
 }
