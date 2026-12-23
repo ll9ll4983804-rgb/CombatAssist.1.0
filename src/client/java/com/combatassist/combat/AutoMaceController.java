@@ -1,145 +1,96 @@
 package com.combatassist.combat;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
-import java.util.Comparator;
-import java.util.Optional;
+import java.util.List;
 
-public final class AutoMaceController {
-    private static final double DETECT_RANGE = 6.0;
-    private static final double STRIKE_RANGE = 3.5;
-    private static final float MIN_FALL_DISTANCE = 0.3f;
-    private static final int RETURN_DELAY_TICKS = 4;
+public class AutoMaceController {
 
-    private static boolean pendingStrike = false;
-    private static int previousSlot = -1;
-    private static int returnTicksRemaining = 0;
+    private static final double TRIGGER_DISTANCE = 1.5;
+    private static final double MIN_FALL_DISTANCE = 1.2;
 
-    public static void tick(Minecraft client) {
-        LocalPlayer player = client.player;
-        if (player == null || client.level == null || client.gameMode == null) {
-            resetState();
+    private int previousSlot = -1;
+    private int revertTicks = 0;
+
+    public void tick(Minecraft client, boolean enabled) {
+        Player player = client.player;
+        if (!enabled || player == null || client.level == null) {
+            restoreIfNeeded(player);
             return;
         }
 
-        Inventory inventory = player.getInventory();
-
-        if (returnTicksRemaining > 0) {
-            returnTicksRemaining--;
-            if (returnTicksRemaining == 0 && player.onGround()) {
-                restorePreviousSlot(inventory);
+        if (revertTicks > 0) {
+            revertTicks--;
+            if (revertTicks == 0) {
+                restoreIfNeeded(player);
             }
         }
 
-        if (player.onGround()) {
-            pendingStrike = false;
-            return;
-        }
-
-        int maceSlot = findMaceSlot(inventory);
-        if (maceSlot != -1 && inventory.getSelectedSlot() != maceSlot) {
-            if (previousSlot == -1) {
-                previousSlot = inventory.getSelectedSlot();
+        if (shouldSwapToMace(player, client)) {
+            int maceSlot = findMaceSlot(player.getInventory());
+            if (maceSlot != -1) {
+                Inventory inv = player.getInventory();
+                if (previousSlot == -1 && inv.getSelectedSlot() != maceSlot) {
+                    previousSlot = inv.getSelectedSlot();
+                }
+                inv.setSelectedSlot(maceSlot);
+                revertTicks = 6;
             }
-            inventory.setSelectedSlot(maceSlot);
-        }
-
-        if (player.isFallFlying() || player.fallDistance < MIN_FALL_DISTANCE) {
-            pendingStrike = false;
-            return;
-        }
-
-        Optional<LivingEntity> targetOpt = findBestTarget(player, DETECT_RANGE);
-        if (targetOpt.isEmpty()) {
-            pendingStrike = false;
-            return;
-        }
-
-        if (!player.getMainHandItem().is(Items.MACE)) {
-            pendingStrike = false;
-            return;
-        }
-
-        LivingEntity target = targetOpt.get();
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 aimPoint = closestPointOnBox(eyePos, target.getBoundingBox());
-
-        lookAt(player, eyePos, aimPoint);
-        pendingStrike = true;
-
-        double distanceToTarget = player.distanceTo(target);
-        float cooldown = player.getAttackStrengthScale(0.0f);
-
-        if (pendingStrike && distanceToTarget <= STRIKE_RANGE && cooldown >= 0.0f) {
-            client.gameMode.attack(player, target);
-            pendingStrike = false;
-            returnTicksRemaining = RETURN_DELAY_TICKS;
         }
     }
 
-    private static int findMaceSlot(Inventory inventory) {
-        for (int slot = 0; slot < 9; slot++) {
-            if (inventory.getItem(slot).is(Items.MACE)) {
-                return slot;
+    private boolean shouldSwapToMace(Player player, Minecraft client) {
+        if (player.onGround() || player.isFallFlying() || player.onClimbable() || player.isInWater()) {
+            return false;
+        }
+
+        double vy = player.getDeltaMovement().y;
+        if (vy > -0.25 || player.fallDistance < MIN_FALL_DISTANCE) {
+            return false;
+        }
+
+        AABB box = player.getBoundingBox().inflate(TRIGGER_DISTANCE);
+        List<LivingEntity> targets = client.level.getEntitiesOfClass(
+                LivingEntity.class,
+                box,
+                entity -> entity.isAlive() && entity != player && !entity.isSpectator()
+        );
+
+        if (targets.isEmpty()) {
+            return false;
+        }
+
+        for (LivingEntity target : targets) {
+            double dist = player.distanceTo(target);
+            boolean belowOrNear = target.getY() <= player.getY() + 0.75;
+            if (dist <= TRIGGER_DISTANCE && belowOrNear) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int findMaceSlot(Inventory inv) {
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.is(Items.MACE)) {
+                return i;
             }
         }
         return -1;
     }
 
-    private static void restorePreviousSlot(Inventory inventory) {
-        if (previousSlot >= 0 && previousSlot < 9 && inventory.getSelectedSlot() != previousSlot) {
-            inventory.setSelectedSlot(previousSlot);
+    private void restoreIfNeeded(Player player) {
+        if (player != null && previousSlot != -1) {
+            player.getInventory().setSelectedSlot(previousSlot);
         }
         previousSlot = -1;
-    }
-
-    private static void resetState() {
-        pendingStrike = false;
-        previousSlot = -1;
-        returnTicksRemaining = 0;
-    }
-
-    private static Optional<LivingEntity> findBestTarget(LocalPlayer player, double maxRange) {
-        AABB searchBox = player.getBoundingBox().inflate(maxRange);
-        return player.level().getEntitiesOfClass(
-                LivingEntity.class,
-                searchBox,
-                entity -> entity.isAlive()
-                        && entity != player
-                        && !entity.isSpectator()
-                        && player.hasLineOfSight(entity)
-                        && player.distanceTo(entity) <= maxRange
-        ).stream().min(Comparator.comparingDouble(player::distanceTo));
-    }
-
-    private static Vec3 closestPointOnBox(Vec3 from, AABB box) {
-        double x = clamp(from.x, box.minX, box.maxX);
-        double y = clamp(from.y, box.minY + (box.maxY - box.minY) * 0.5, box.maxY);
-        double z = clamp(from.z, box.minZ, box.maxZ);
-        return new Vec3(x, y, z);
-    }
-
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private static void lookAt(LocalPlayer player, Vec3 eyePos, Vec3 targetPos) {
-        double dx = targetPos.x - eyePos.x;
-        double dy = targetPos.y - eyePos.y;
-        double dz = targetPos.z - eyePos.z;
-        double horizontalDist = Math.sqrt(dx * dx + dz * dz);
-
-        float targetYaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
-        float targetPitch = (float) (-(Mth.atan2(dy, horizontalDist) * (180.0 / Math.PI)));
-
-        player.setYRot(targetYaw);
-        player.setXRot(targetPitch);
+        revertTicks = 0;
     }
 }
