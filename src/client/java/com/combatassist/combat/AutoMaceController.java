@@ -9,7 +9,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.Box;
 
 public class AutoMaceController {
-    private static final double DEFAULT_TRIGGER_DISTANCE = 4.0;
+    private static final double DEFAULT_RANGE = 4.0;
     private static final int REVERT_DELAY_TICKS = 6;
 
     private int previousSlot = -1;
@@ -23,6 +23,11 @@ public class AutoMaceController {
     }
 
     public void tick(MinecraftClient client, boolean enabled, double range, boolean restoreSlot) {
+        if (client == null) {
+            reset();
+            return;
+        }
+
         PlayerEntity player = client.player;
         if (player == null || client.world == null) {
             reset();
@@ -35,11 +40,13 @@ public class AutoMaceController {
             return;
         }
 
-        double effectiveRange = range > 0.0 ? range : DEFAULT_TRIGGER_DISTANCE;
-        boolean shouldSwap = isFallingForMace(player) && hasTargetInRange(client, player, effectiveRange);
+        double effectiveRange = range > 0.0 ? range : DEFAULT_RANGE;
         int maceSlot = findMaceSlot(player);
+        boolean shouldSwap = maceSlot != -1
+                && isFallingForMace(player)
+                && hasTargetInRange(client, player, effectiveRange);
 
-        if (shouldSwap && maceSlot != -1) {
+        if (shouldSwap) {
             int currentSlot = player.getInventory().selectedSlot;
             if (currentSlot != maceSlot && !swappedToMace) {
                 previousSlot = currentSlot;
