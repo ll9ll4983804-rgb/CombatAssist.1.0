@@ -1,96 +1,77 @@
 package com.combatassist.combat;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
-
-import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.math.Box;
 
 public class AutoMaceController {
-
-    private static final double TRIGGER_DISTANCE = 1.5;
-    private static final double MIN_FALL_DISTANCE = 1.2;
-
     private int previousSlot = -1;
-    private int revertTicks = 0;
+    private boolean switchedForDrop = false;
 
-    public void tick(Minecraft client, boolean enabled) {
-        Player player = client.player;
-        if (!enabled || player == null || client.level == null) {
-            restoreIfNeeded(player);
+    public void reset() {
+        previousSlot = -1;
+        switchedForDrop = false;
+    }
+
+    public void tick(MinecraftClient client, boolean enabled, double range, boolean restoreSlot) {
+        PlayerEntity player = client.player;
+        if (player == null || client.world == null) {
+            reset();
             return;
         }
 
-        if (revertTicks > 0) {
-            revertTicks--;
-            if (revertTicks == 0) {
-                restoreIfNeeded(player);
-            }
+        if (!enabled) {
+            restoreIfNeeded(player, restoreSlot);
+            reset();
+            return;
         }
 
-        if (shouldSwapToMace(player, client)) {
-            int maceSlot = findMaceSlot(player.getInventory());
-            if (maceSlot != -1) {
-                Inventory inv = player.getInventory();
-                if (previousSlot == -1 && inv.getSelectedSlot() != maceSlot) {
-                    previousSlot = inv.getSelectedSlot();
+        boolean falling = !player.isOnGround() && player.getVelocity().y < -0.15;
+        boolean hasTargetInRange = falling && hasLivingTargetNearby(client, player, range);
+
+        int maceSlot = findMaceSlot(player);
+        if (hasTargetInRange && maceSlot != -1) {
+            int currentSlot = player.getInventory().selectedSlot;
+            if (currentSlot != maceSlot) {
+                if (!switchedForDrop) {
+                    previousSlot = currentSlot;
+                    switchedForDrop = true;
                 }
-                inv.setSelectedSlot(maceSlot);
-                revertTicks = 6;
+                player.getInventory().selectedSlot = maceSlot;
             }
+        } else if (switchedForDrop) {
+            restoreIfNeeded(player, restoreSlot);
+            reset();
         }
     }
 
-    private boolean shouldSwapToMace(Player player, Minecraft client) {
-        if (player.onGround() || player.isFallFlying() || player.onClimbable() || player.isInWater()) {
-            return false;
+    private void restoreIfNeeded(PlayerEntity player, boolean restoreSlot) {
+        if (restoreSlot && switchedForDrop && previousSlot >= 0 && previousSlot < 9) {
+            player.getInventory().selectedSlot = previousSlot;
         }
-
-        double vy = player.getDeltaMovement().y;
-        if (vy > -0.25 || player.fallDistance < MIN_FALL_DISTANCE) {
-            return false;
-        }
-
-        AABB box = player.getBoundingBox().inflate(TRIGGER_DISTANCE);
-        List<LivingEntity> targets = client.level.getEntitiesOfClass(
-                LivingEntity.class,
-                box,
-                entity -> entity.isAlive() && entity != player && !entity.isSpectator()
-        );
-
-        if (targets.isEmpty()) {
-            return false;
-        }
-
-        for (LivingEntity target : targets) {
-            double dist = player.distanceTo(target);
-            boolean belowOrNear = target.getY() <= player.getY() + 0.75;
-            if (dist <= TRIGGER_DISTANCE && belowOrNear) {
-                return true;
-            }
-        }
-        return false;
     }
 
-    private int findMaceSlot(Inventory inv) {
+    private int findMaceSlot(PlayerEntity player) {
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = inv.getItem(i);
-            if (stack.is(Items.MACE)) {
+            ItemStack stack = player.getInventory().getStack(i);
+            if (stack.isOf(Items.MACE)) {
                 return i;
             }
         }
         return -1;
     }
 
-    private void restoreIfNeeded(Player player) {
-        if (player != null && previousSlot != -1) {
-            player.getInventory().setSelectedSlot(previousSlot);
+    private boolean hasLivingTargetNearby(MinecraftClient client, PlayerEntity player, double range) {
+        Box box = player.getBoundingBox().expand(range);
+        for (Entity entity : client.world.getOtherEntities(player, box)) {
+            if (entity instanceof LivingEntity living && living.isAlive() && !entity.isSpectator()) {
+                return true;
+            }
         }
-        previousSlot = -1;
-        revertTicks = 0;
+        return false;
     }
 }
