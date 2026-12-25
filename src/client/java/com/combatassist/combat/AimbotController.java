@@ -16,6 +16,11 @@ public class AimbotController {
     }
 
     public void tick(MinecraftClient client, boolean enabled, double range, float smoothFactor) {
+        if (client == null) {
+            reset();
+            return;
+        }
+
         PlayerEntity player = client.player;
         if (player == null || client.world == null) {
             reset();
@@ -27,7 +32,8 @@ public class AimbotController {
             return;
         }
 
-        LivingEntity target = selectTarget(client, player, range);
+        double effectiveRange = range > 0.0 ? range : 4.5;
+        LivingEntity target = selectTarget(client, player, effectiveRange);
         if (target == null) {
             return;
         }
