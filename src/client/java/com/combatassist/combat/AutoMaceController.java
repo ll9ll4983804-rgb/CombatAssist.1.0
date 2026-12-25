@@ -9,12 +9,17 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.Box;
 
 public class AutoMaceController {
+    private static final double DEFAULT_TRIGGER_DISTANCE = 4.0;
+    private static final int REVERT_DELAY_TICKS = 6;
+
     private int previousSlot = -1;
-    private boolean switchedForDrop = false;
+    private boolean swappedToMace = false;
+    private int revertCountdown = 0;
 
     public void reset() {
         previousSlot = -1;
-        switchedForDrop = false;
+        swappedToMace = false;
+        revertCountdown = 0;
     }
 
     public void tick(MinecraftClient client, boolean enabled, double range, boolean restoreSlot) {
@@ -25,53 +30,63 @@ public class AutoMaceController {
         }
 
         if (!enabled) {
-            restoreIfNeeded(player, restoreSlot);
+            restoreSlotIfNeeded(player, restoreSlot);
             reset();
             return;
         }
 
-        boolean falling = !player.isOnGround() && player.getVelocity().y < -0.15;
-        boolean hasTargetInRange = falling && hasLivingTargetNearby(client, player, range);
-
+        double effectiveRange = range > 0.0 ? range : DEFAULT_TRIGGER_DISTANCE;
+        boolean shouldSwap = isFallingForMace(player) && hasTargetInRange(client, player, effectiveRange);
         int maceSlot = findMaceSlot(player);
-        if (hasTargetInRange && maceSlot != -1) {
+
+        if (shouldSwap && maceSlot != -1) {
             int currentSlot = player.getInventory().selectedSlot;
-            if (currentSlot != maceSlot) {
-                if (!switchedForDrop) {
-                    previousSlot = currentSlot;
-                    switchedForDrop = true;
-                }
-                player.getInventory().selectedSlot = maceSlot;
+            if (currentSlot != maceSlot && !swappedToMace) {
+                previousSlot = currentSlot;
+                swappedToMace = true;
             }
-        } else if (switchedForDrop) {
-            restoreIfNeeded(player, restoreSlot);
+            player.getInventory().selectedSlot = maceSlot;
+            revertCountdown = REVERT_DELAY_TICKS;
+            return;
+        }
+
+        if (swappedToMace) {
+            if (revertCountdown > 0) {
+                revertCountdown--;
+                return;
+            }
+            restoreSlotIfNeeded(player, restoreSlot);
             reset();
         }
     }
 
-    private void restoreIfNeeded(PlayerEntity player, boolean restoreSlot) {
-        if (restoreSlot && switchedForDrop && previousSlot >= 0 && previousSlot < 9) {
-            player.getInventory().selectedSlot = previousSlot;
-        }
+    private boolean isFallingForMace(PlayerEntity player) {
+        return !player.isOnGround() && !player.isGliding() && player.getVelocity().y < -0.15;
     }
 
-    private int findMaceSlot(PlayerEntity player) {
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
-            if (stack.isOf(Items.MACE)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private boolean hasLivingTargetNearby(MinecraftClient client, PlayerEntity player, double range) {
-        Box box = player.getBoundingBox().expand(range);
-        for (Entity entity : client.world.getOtherEntities(player, box)) {
+    private boolean hasTargetInRange(MinecraftClient client, PlayerEntity player, double range) {
+        Box searchBox = player.getBoundingBox().expand(range);
+        for (Entity entity : client.world.getOtherEntities(player, searchBox)) {
             if (entity instanceof LivingEntity living && living.isAlive() && !entity.isSpectator()) {
                 return true;
             }
         }
         return false;
+    }
+
+    private int findMaceSlot(PlayerEntity player) {
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = player.getInventory().getStack(slot);
+            if (stack.isOf(Items.MACE)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private void restoreSlotIfNeeded(PlayerEntity player, boolean restoreSlot) {
+        if (restoreSlot && swappedToMace && previousSlot >= 0 && previousSlot < 9) {
+            player.getInventory().selectedSlot = previousSlot;
+        }
     }
 }
