@@ -1,76 +1,88 @@
 package com.combatassist.combat;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
-
-import java.util.Comparator;
-import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 public class AimbotController {
+    private LivingEntity lockedTarget = null;
 
-    private static final double AIMBOT_RANGE = 3.0;
-    private static final boolean PLAYERS_ONLY = false;
-    private static final float AIMBOT_SPEED = 8.0f;
+    public void reset() {
+        lockedTarget = null;
+    }
 
-    private LivingEntity currentTarget;
-
-    public void tick(Minecraft client, boolean enabled) {
-        Player player = client.player;
-        if (!enabled || player == null || client.level == null) {
-            currentTarget = null;
+    public void tick(MinecraftClient client, boolean enabled, double range, float smoothFactor) {
+        PlayerEntity player = client.player;
+        if (player == null || client.world == null) {
+            reset();
             return;
         }
 
-        List<LivingEntity> targets = client.level.getEntitiesOfClass(
-                LivingEntity.class,
-                player.getBoundingBox().inflate(AIMBOT_RANGE),
-                entity -> entity != player
-                        && entity.isAlive()
-                        && !entity.isSpectator()
-                        && (!PLAYERS_ONLY || entity instanceof Player)
-        );
-
-        currentTarget = targets.stream()
-                .min(Comparator.comparingDouble(player::distanceToSqr))
-                .orElse(null);
-
-        if (currentTarget == null) {
+        if (!enabled) {
+            reset();
             return;
         }
 
-        Vec3 eyePos = player.getEyePosition(1.0f);
-        Vec3 targetPos = currentTarget.getBoundingBox().getCenter();
-        Vec3 delta = targetPos.subtract(eyePos);
+        LivingEntity target = selectTarget(client, player, range);
+        if (target == null) {
+            return;
+        }
 
-        double horizDist = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-        float desiredYaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0);
-        float desiredPitch = (float) (-Math.toDegrees(Math.atan2(delta.y, horizDist)));
+        Vec3d eyePos = player.getEyePos();
+        Vec3d targetCenter = target.getBoundingBox().getCenter();
+        Vec3d delta = targetCenter.subtract(eyePos);
 
-        float nextYaw = approachAngle(player.getYRot(), desiredYaw, AIMBOT_SPEED);
-        float nextPitch = approachAngle(player.getXRot(), desiredPitch, AIMBOT_SPEED);
+        double horizontalDistance = Math.hypot(delta.x, delta.z);
+        float targetYaw = (float) (MathHelper.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
+        float targetPitch = (float) (-(MathHelper.atan2(delta.y, horizontalDistance) * (180.0 / Math.PI)));
 
-        player.setYRot(nextYaw);
-        player.setXRot(nextPitch);
+        float clampedSmooth = MathHelper.clamp(smoothFactor, 0.05F, 1.0F);
+        float nextYaw = smoothAngle(player.getYaw(), targetYaw, clampedSmooth);
+        float nextPitch = MathHelper.lerp(clampedSmooth, player.getPitch(), targetPitch);
+
+        player.setYaw(nextYaw);
+        player.setPitch(nextPitch);
     }
 
-    private float approachAngle(float current, float target, float maxStep) {
-        float diff = wrapDegrees(target - current);
-        if (Math.abs(diff) <= maxStep) {
-            return target;
+    private LivingEntity selectTarget(MinecraftClient client, PlayerEntity player, double range) {
+        double maxDistSq = range * range;
+
+        if (isValidTarget(player, lockedTarget, maxDistSq)) {
+            return lockedTarget;
         }
-        return current + Math.copySign(maxStep, diff);
+
+        Box searchBox = player.getBoundingBox().expand(range);
+        LivingEntity bestTarget = null;
+        double bestDistanceSq = Double.MAX_VALUE;
+
+        for (Entity entity : client.world.getOtherEntities(player, searchBox)) {
+            if (!(entity instanceof LivingEntity living) || !isValidTarget(player, living, maxDistSq)) {
+                continue;
+            }
+            double distSq = player.squaredDistanceTo(living);
+            if (distSq < bestDistanceSq) {
+                bestDistanceSq = distSq;
+                bestTarget = living;
+            }
+        }
+
+        lockedTarget = bestTarget;
+        return bestTarget;
     }
 
-    private float wrapDegrees(float angle) {
-        float wrapped = angle % 360.0f;
-        if (wrapped >= 180.0f) {
-            wrapped -= 360.0f;
+    private boolean isValidTarget(PlayerEntity player, LivingEntity entity, double maxDistSq) {
+        if (entity == null || !entity.isAlive() || entity.isSpectator() || entity == player) {
+            return false;
         }
-        if (wrapped < -180.0f) {
-            wrapped += 360.0f;
-        }
-        return wrapped;
+        return player.squaredDistanceTo(entity) <= maxDistSq;
+    }
+
+    private float smoothAngle(float current, float target, float factor) {
+        float delta = MathHelper.wrapDegrees(target - current);
+        return current + delta * factor;
     }
 }
