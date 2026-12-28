@@ -46,13 +46,13 @@ public class AimbotController {
         }
 
         float targetYaw = (float) (Mth.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
-        float targetPitch = Mth.clamp(
+        float targetPitch = Math.clamp(
                 (float) (-(Mth.atan2(delta.y, horizontalDistance) * (180.0 / Math.PI))),
                 -90.0F,
                 90.0F
         );
 
-        float clampedSmooth = Mth.clamp(smoothFactor, MIN_SMOOTH, MAX_SMOOTH);
+        float clampedSmooth = Math.clamp(smoothFactor, MIN_SMOOTH, MAX_SMOOTH);
         float nextYaw = smoothAngle(player.getYRot(), targetYaw, clampedSmooth);
         float nextPitch = smoothAngle(player.getXRot(), targetPitch, clampedSmooth);
 
