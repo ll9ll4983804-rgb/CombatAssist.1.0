@@ -9,6 +9,7 @@ import net.minecraft.world.phys.AABB;
 
 public class AutoMaceController {
     private static final double DEFAULT_RANGE = 4.5;
+    private static final double STRIKE_RANGE = 3.0;
     private static final int REVERT_DELAY_TICKS = 6;
     private static final int ATTACK_COOLDOWN_TICKS = 10;
 
@@ -74,7 +75,10 @@ public class AutoMaceController {
             player.getInventory().setSelectedSlot(maceSlot);
             revertCountdown = REVERT_DELAY_TICKS;
 
-            if (attackCooldown == 0 && player.getAttackStrengthScale(0.5F) >= 0.9F) {
+            if (attackCooldown == 0
+                    && player.distanceToSqr(target) <= STRIKE_RANGE * STRIKE_RANGE
+                    && player.hasLineOfSight(target)
+                    && player.getAttackStrengthScale(0.5F) >= 0.9F) {
                 client.gameMode.attack(player, target);
                 attackCooldown = ATTACK_COOLDOWN_TICKS;
             }
