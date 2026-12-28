@@ -1,6 +1,7 @@
 package com.combatassist.combat;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -8,27 +9,34 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 public class AutoMaceController {
-    private static final double DEFAULT_RANGE = 4.0;
+    private static final double DEFAULT_RANGE = 4.5;
     private static final int REVERT_DELAY_TICKS = 6;
+    private static final int ATTACK_COOLDOWN_TICKS = 10;
 
     private int previousSlot = -1;
     private boolean swappedToMace = false;
     private int revertCountdown = 0;
+    private int attackCooldown = 0;
 
     public void reset() {
         previousSlot = -1;
         swappedToMace = false;
         revertCountdown = 0;
+        attackCooldown = 0;
     }
 
     public void tick(Minecraft client, boolean enabled, double range, boolean restoreSlot) {
+        if (attackCooldown > 0) {
+            attackCooldown--;
+        }
+
         if (client == null) {
             reset();
             return;
         }
 
         Player player = client.player;
-        if (player == null || client.level == null) {
+        if (player == null || client.level == null || client.gameMode == null) {
             reset();
             return;
         }
@@ -41,9 +49,8 @@ public class AutoMaceController {
 
         double effectiveRange = range > 0.0 ? range : DEFAULT_RANGE;
         int maceSlot = findMaceSlot(player);
-        boolean shouldSwap = maceSlot != -1
-                && isFallingForMace(player)
-                && hasTargetInRange(client, player, effectiveRange);
+        LivingEntity target = findTargetInRange(player, effectiveRange);
+        boolean shouldSwap = maceSlot != -1 && isFallingForMace(player) && target != null;
 
         if (shouldSwap) {
             int currentSlot = player.getInventory().getSelectedSlot();
@@ -53,6 +60,12 @@ public class AutoMaceController {
             }
             player.getInventory().setSelectedSlot(maceSlot);
             revertCountdown = REVERT_DELAY_TICKS;
+
+            if (attackCooldown == 0 && player.getAttackStrengthScale(0.5F) >= 0.9F) {
+                client.gameMode.attack(player, target);
+                player.swing(InteractionHand.MAIN_HAND);
+                attackCooldown = ATTACK_COOLDOWN_TICKS;
+            }
             return;
         }
 
@@ -62,22 +75,37 @@ public class AutoMaceController {
                 return;
             }
             restoreSlotIfNeeded(player, restoreSlot);
-            reset();
+            previousSlot = -1;
+            swappedToMace = false;
+            revertCountdown = 0;
         }
     }
 
     private boolean isFallingForMace(Player player) {
-        return !player.onGround() && !player.isFallFlying() && player.getDeltaMovement().y < -0.15;
+        return !player.onGround()
+                && !player.isInWater()
+                && !player.onClimbable()
+                && !player.isPassenger()
+                && player.fallDistance > 1.2F
+                && player.getDeltaMovement().y < -0.08;
     }
 
-    private boolean hasTargetInRange(Minecraft client, Player player, double range) {
+    private LivingEntity findTargetInRange(Player player, double range) {
         AABB searchBox = player.getBoundingBox().inflate(range);
+        LivingEntity best = null;
+        double bestDistSq = Double.MAX_VALUE;
+
         for (LivingEntity living : player.level().getEntitiesOfClass(LivingEntity.class, searchBox)) {
-            if (living != player && living.isAlive() && !living.isSpectator()) {
-                return true;
+            if (living == player || !living.isAlive() || living.isSpectator()) {
+                continue;
+            }
+            double distSq = player.distanceToSqr(living);
+            if (distSq <= range * range && distSq < bestDistSq) {
+                bestDistSq = distSq;
+                best = living;
             }
         }
-        return false;
+        return best;
     }
 
     private int findMaceSlot(Player player) {
