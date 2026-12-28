@@ -16,8 +16,6 @@ public class CombatAssistClientKeybinds implements ClientModInitializer {
     public static KeyMapping toggleAimbot;
     public static KeyMapping toggleAutoShield;
 
-    public static boolean aimbotEnabled = false;
-
     private static boolean registered = false;
 
     @Override
@@ -45,10 +43,19 @@ public class CombatAssistClientKeybinds implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (toggleAimbot.consumeClick()) {
-                aimbotEnabled = !aimbotEnabled;
+                CombatAssistClient.aimbotEnabled = !CombatAssistClient.aimbotEnabled;
                 if (client.player != null) {
                     client.player.sendSystemMessage(
-                            Component.literal("Aimbot: " + (aimbotEnabled ? "ON" : "OFF"))
+                            Component.literal("Aimbot: " + (CombatAssistClient.aimbotEnabled ? "ON" : "OFF"))
+                    );
+                }
+            }
+
+            while (toggleAutoMace.consumeClick()) {
+                CombatAssistClient.autoMaceEnabled = !CombatAssistClient.autoMaceEnabled;
+                if (client.player != null) {
+                    client.player.sendSystemMessage(
+                            Component.literal("AutoMace: " + (CombatAssistClient.autoMaceEnabled ? "ON" : "OFF"))
                     );
                 }
             }
