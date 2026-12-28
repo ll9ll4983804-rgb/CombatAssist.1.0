@@ -30,17 +30,12 @@ public class AutoMaceController {
             attackCooldown--;
         }
 
-        if (client == null) {
+        if (client == null || client.player == null || client.level == null || client.gameMode == null) {
             reset();
             return;
         }
 
         Player player = client.player;
-        if (player == null || client.level == null || client.gameMode == null) {
-            reset();
-            return;
-        }
-
         if (!enabled) {
             restoreSlotIfNeeded(player, restoreSlot);
             reset();
