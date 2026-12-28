@@ -2,36 +2,60 @@ package com.combatassist;
 
 import com.combatassist.combat.AimbotController;
 import com.combatassist.combat.AutoMaceController;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 public class CombatAssistClient implements ClientModInitializer {
-    public static final String MOD_ID = "combatassist";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final AimbotController AIMBOT = new AimbotController();
+    public static final AutoMaceController AUTO_MACE = new AutoMaceController();
 
-    private static final AimbotController aimbotController = new AimbotController();
-    private static final AutoMaceController autoMaceController = new AutoMaceController();
-
-    public static boolean aimbotEnabled = false;
-    public static boolean autoMaceEnabled = false;
+    private static KeyMapping aimbotKey;
+    private static KeyMapping autoMaceKey;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("CombatAssist Client initialized.");
+        aimbotKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.combatassist.aimbot",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_R,
+                KeyMapping.Category.MISC
+        ));
 
-        CombatAssistClientKeybinds.register();
+        autoMaceKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.combatassist.automace",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_G,
+                KeyMapping.Category.MISC
+        ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.level == null) {
-                aimbotController.reset();
-                autoMaceController.reset();
+            if (client.player == null) {
                 return;
             }
 
-            aimbotController.tick(client, aimbotEnabled, 3.0, 0.4F);
-            autoMaceController.tick(client, autoMaceEnabled, 4.0, true);
+            while (aimbotKey.consumeClick()) {
+                AIMBOT.toggle();
+                client.player.displayClientMessage(
+                        Component.literal("Aimbot: " + (AIMBOT.isEnabled() ? "ON" : "OFF")),
+                        true
+                );
+            }
+
+            while (autoMaceKey.consumeClick()) {
+                AUTO_MACE.toggle();
+                client.player.displayClientMessage(
+                        Component.literal("AutoMace: " + (AUTO_MACE.isEnabled() ? "ON" : "OFF")),
+                        true
+                );
+            }
+
+            AIMBOT.tick(client, 4.5, 0.35F);
+            AUTO_MACE.tick(client, 4.5, true);
         });
     }
 }
