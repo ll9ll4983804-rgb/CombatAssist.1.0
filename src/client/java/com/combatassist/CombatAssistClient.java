@@ -24,7 +24,7 @@ public class CombatAssistClient implements ClientModInitializer {
         CombatAssistClientKeybinds.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.world == null) {
+            if (client.player == null || client.level == null) {
                 aimbotController.reset();
                 autoMaceController.reset();
                 return;
