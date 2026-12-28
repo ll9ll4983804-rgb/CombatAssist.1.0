@@ -1,37 +1,64 @@
 package com.combatassist;
 
-import com.combatassist.combat.AimbotController;
-import com.combatassist.combat.AutoMaceController;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
-public class CombatAssistClient implements ClientModInitializer {
-    public static final String MOD_ID = "combatassist";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+public class CombatAssistClientKeybinds implements ClientModInitializer {
+    public static final KeyMapping.Category CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("combatassist", "combatassist"));
 
-    private static final AimbotController aimbotController = new AimbotController();
-    private static final AutoMaceController autoMaceController = new AutoMaceController();
+    public static KeyMapping toggleAutoMace;
+    public static KeyMapping toggleAimbot;
+    public static KeyMapping toggleAutoShield;
 
-    public static boolean aimbotEnabled = false;
-    public static boolean autoMaceEnabled = false;
+    private static boolean registered = false;
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("CombatAssist Client initialized.");
+        register();
+    }
 
-        CombatAssistClientKeybinds.register();
+    public static synchronized void register() {
+        if (registered) {
+            return;
+        }
+        registered = true;
+
+        toggleAutoMace = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.combatassist.toggle_automace", InputConstants.Type.KEYBOARD,
+                        InputConstants.KEY_R, CATEGORY));
+
+        toggleAimbot = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.combatassist.toggle_aimbot", InputConstants.Type.KEYBOARD,
+                        InputConstants.KEY_G, CATEGORY));
+
+        toggleAutoShield = KeyMappingHelper.registerKeyMapping(
+                new KeyMapping("key.combatassist.toggle_autoshield", InputConstants.Type.KEYBOARD,
+                        InputConstants.KEY_H, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.level == null) {
-                aimbotController.reset();
-                autoMaceController.reset();
-                return;
+            while (toggleAimbot.consumeClick()) {
+                CombatAssistClient.aimbotEnabled = !CombatAssistClient.aimbotEnabled;
+                if (client.player != null) {
+                    client.player.sendSystemMessage(
+                            Component.literal("Aimbot: " + (CombatAssistClient.aimbotEnabled ? "ON" : "OFF"))
+                    );
+                }
             }
 
-            aimbotController.tick(client, aimbotEnabled, 3.0, 0.4F);
-            autoMaceController.tick(client, autoMaceEnabled, 4.0, true);
+            while (toggleAutoMace.consumeClick()) {
+                CombatAssistClient.autoMaceEnabled = !CombatAssistClient.autoMaceEnabled;
+                if (client.player != null) {
+                    client.player.sendSystemMessage(
+                            Component.literal("AutoMace: " + (CombatAssistClient.autoMaceEnabled ? "ON" : "OFF"))
+                    );
+                }
+            }
         });
     }
 }
