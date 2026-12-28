@@ -9,6 +9,8 @@ import net.minecraft.world.phys.Vec3;
 
 public class AimbotController {
     private static final double DEFAULT_RANGE = 4.5;
+    private static final float MIN_SMOOTH = 0.05F;
+    private static final float MAX_SMOOTH = 1.0F;
 
     private LivingEntity lockedTarget = null;
 
@@ -17,13 +19,7 @@ public class AimbotController {
     }
 
     public void tick(Minecraft client, boolean enabled, double range, float smoothFactor) {
-        if (client == null) {
-            reset();
-            return;
-        }
-
-        Player player = client.player;
-        if (player == null || client.level == null) {
+        if (client == null || client.player == null || client.level == null) {
             reset();
             return;
         }
@@ -33,6 +29,7 @@ public class AimbotController {
             return;
         }
 
+        Player player = client.player;
         double effectiveRange = range > 0.0 ? range : DEFAULT_RANGE;
         LivingEntity target = selectTarget(player, effectiveRange);
         if (target == null) {
@@ -55,7 +52,7 @@ public class AimbotController {
                 90.0F
         );
 
-        float clampedSmooth = Mth.clamp(smoothFactor, 0.05F, 1.0F);
+        float clampedSmooth = Mth.clamp(smoothFactor, MIN_SMOOTH, MAX_SMOOTH);
         float nextYaw = smoothAngle(player.getYRot(), targetYaw, clampedSmooth);
         float nextPitch = smoothAngle(player.getXRot(), targetPitch, clampedSmooth);
 
