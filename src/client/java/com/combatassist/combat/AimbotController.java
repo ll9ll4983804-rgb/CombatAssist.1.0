@@ -1,13 +1,15 @@
 package com.combatassist.combat;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class AimbotController {
+    private static final double DEFAULT_RANGE = 4.5;
+
     private LivingEntity lockedTarget = null;
 
     public void reset() {
@@ -31,32 +33,48 @@ public class AimbotController {
             return;
         }
 
-        double effectiveRange = range > 0.0 ? range : 4.5;
-        LivingEntity target = selectTarget(client, player, effectiveRange);
+        double effectiveRange = range > 0.0 ? range : DEFAULT_RANGE;
+        LivingEntity target = selectTarget(player, effectiveRange);
         if (target == null) {
             return;
         }
 
         Vec3 eyePos = player.getEyePosition(1.0F);
-        Vec3 targetCenter = target.getBoundingBox().getCenter();
-        Vec3 delta = targetCenter.subtract(eyePos);
+        Vec3 targetPos = target.getBoundingBox().getCenter();
+        Vec3 delta = targetPos.subtract(eyePos);
 
         double horizontalDistance = Math.hypot(delta.x, delta.z);
+        if (horizontalDistance < 1.0E-4) {
+            return;
+        }
+
         float targetYaw = (float) (Mth.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
-        float targetPitch = (float) (-(Mth.atan2(delta.y, horizontalDistance) * (180.0 / Math.PI)));
+        float targetPitch = Mth.clamp(
+                (float) (-(Mth.atan2(delta.y, horizontalDistance) * (180.0 / Math.PI))),
+                -90.0F,
+                90.0F
+        );
 
-        float clampedSmooth = clamp(smoothFactor, 0.05F, 1.0F);
+        float clampedSmooth = Mth.clamp(smoothFactor, 0.05F, 1.0F);
         float nextYaw = smoothAngle(player.getYRot(), targetYaw, clampedSmooth);
-        float nextPitch = Mth.lerp(clampedSmooth, player.getXRot(), targetPitch);
+        float nextPitch = smoothAngle(player.getXRot(), targetPitch, clampedSmooth);
 
-        player.setYRot(nextYaw);
-        player.setXRot(nextPitch);
+        applyRotation(player, nextYaw, nextPitch);
     }
 
-    private LivingEntity selectTarget(Minecraft client, Player player, double range) {
+    private void applyRotation(Player player, float yaw, float pitch) {
+        player.yRotO = player.getYRot();
+        player.xRotO = player.getXRot();
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        player.yHeadRotO = player.yHeadRot;
+        player.yHeadRot = yaw;
+    }
+
+    private LivingEntity selectTarget(Player player, double range) {
         double maxDistSq = range * range;
 
-        if (isValidTarget(player, lockedTarget, maxDistSq)) {
+        if (isValidTarget(player, lockedTarget, maxDistSq) && player.hasLineOfSight(lockedTarget)) {
             return lockedTarget;
         }
 
@@ -65,7 +83,7 @@ public class AimbotController {
         double bestDistanceSq = Double.MAX_VALUE;
 
         for (LivingEntity living : player.level().getEntitiesOfClass(LivingEntity.class, searchBox)) {
-            if (!isValidTarget(player, living, maxDistSq)) {
+            if (!isValidTarget(player, living, maxDistSq) || !player.hasLineOfSight(living)) {
                 continue;
             }
             double distSq = player.distanceToSqr(living);
@@ -89,9 +107,5 @@ public class AimbotController {
     private float smoothAngle(float current, float target, float factor) {
         float delta = Mth.wrapDegrees(target - current);
         return current + delta * factor;
-    }
-
-    private float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 }
