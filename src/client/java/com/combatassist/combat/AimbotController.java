@@ -1,121 +1,127 @@
 package com.combatassist.combat;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
-public class AutoMaceController {
+public class AimbotController {
     private static final double DEFAULT_RANGE = 4.5;
-    private static final int REVERT_DELAY_TICKS = 6;
-    private static final int ATTACK_COOLDOWN_TICKS = 10;
+    private static final float MIN_SMOOTH = 0.05F;
+    private static final float MAX_SMOOTH = 1.0F;
 
-    private int previousSlot = -1;
-    private boolean swappedToMace = false;
-    private int revertCountdown = 0;
-    private int attackCooldown = 0;
+    private boolean enabled = false;
+    private LivingEntity lockedTarget = null;
 
-    public void reset() {
-        previousSlot = -1;
-        swappedToMace = false;
-        revertCountdown = 0;
-        attackCooldown = 0;
+    public boolean isEnabled() {
+        return enabled;
     }
 
-    public void tick(Minecraft client, boolean enabled, double range, boolean restoreSlot) {
-        if (attackCooldown > 0) {
-            attackCooldown--;
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public void toggle() {
+        this.enabled = !this.enabled;
+    }
+
+    public void reset() {
+        lockedTarget = null;
+    }
+
+    public void tick(Minecraft client, double range, float smoothFactor) {
+        tick(client, this.enabled, range, smoothFactor);
+    }
+
+    public void tick(Minecraft client, boolean enabled, double range, float smoothFactor) {
+        this.enabled = enabled;
+
+        if (client == null || client.player == null || client.level == null) {
+            reset();
+            return;
         }
 
-        if (client == null || client.player == null || client.level == null || client.gameMode == null) {
+        if (!enabled) {
             reset();
             return;
         }
 
         Player player = client.player;
-        if (!enabled) {
-            restoreSlotIfNeeded(player, restoreSlot);
-            reset();
-            return;
-        }
-
         double effectiveRange = range > 0.0 ? range : DEFAULT_RANGE;
-        int maceSlot = findMaceSlot(player);
-        LivingEntity target = findTargetInRange(player, effectiveRange);
-        boolean shouldSwap = maceSlot != -1 && isFallingForMace(player) && target != null;
-
-        if (shouldSwap) {
-            int currentSlot = player.getInventory().getSelectedSlot();
-            if (currentSlot != maceSlot && !swappedToMace) {
-                previousSlot = currentSlot;
-                swappedToMace = true;
-            }
-            player.getInventory().setSelectedSlot(maceSlot);
-            revertCountdown = REVERT_DELAY_TICKS;
-
-            if (attackCooldown == 0 && player.getAttackStrengthScale(0.5F) >= 0.9F) {
-                client.gameMode.attack(player, target);
-                player.swingHand(InteractionHand.MAIN_HAND);
-                attackCooldown = ATTACK_COOLDOWN_TICKS;
-            }
+        LivingEntity target = selectTarget(player, effectiveRange);
+        if (target == null) {
             return;
         }
 
-        if (swappedToMace) {
-            if (revertCountdown > 0) {
-                revertCountdown--;
-                return;
-            }
-            restoreSlotIfNeeded(player, restoreSlot);
-            previousSlot = -1;
-            swappedToMace = false;
-            revertCountdown = 0;
+        Vec3 eyePos = player.getEyePosition(1.0F);
+        Vec3 targetPos = target.getBoundingBox().getCenter();
+        Vec3 delta = targetPos.subtract(eyePos);
+
+        double horizontalDistance = Math.hypot(delta.x, delta.z);
+        if (horizontalDistance < 1.0E-4) {
+            return;
         }
+
+        float targetYaw = (float) (Mth.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
+        float targetPitch = Math.clamp(
+                (float) (-(Mth.atan2(delta.y, horizontalDistance) * (180.0 / Math.PI))),
+                -90.0F,
+                90.0F
+        );
+
+        float clampedSmooth = Math.clamp(smoothFactor, MIN_SMOOTH, MAX_SMOOTH);
+        float nextYaw = smoothAngle(player.getYRot(), targetYaw, clampedSmooth);
+        float nextPitch = smoothAngle(player.getXRot(), targetPitch, clampedSmooth);
+
+        applyRotation(player, nextYaw, nextPitch);
     }
 
-    private boolean isFallingForMace(Player player) {
-        return !player.onGround()
-                && !player.isInWater()
-                && !player.onClimbable()
-                && !player.isPassenger()
-                && player.fallDistance > 1.2F
-                && player.getDeltaMovement().y < -0.08;
+    private void applyRotation(Player player, float yaw, float pitch) {
+        player.yRotO = player.getYRot();
+        player.xRotO = player.getXRot();
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+        player.yHeadRotO = player.yHeadRot;
+        player.yHeadRot = yaw;
     }
 
-    private LivingEntity findTargetInRange(Player player, double range) {
+    private LivingEntity selectTarget(Player player, double range) {
+        double maxDistSq = range * range;
+
+        if (isValidTarget(player, lockedTarget, maxDistSq) && player.hasLineOfSight(lockedTarget)) {
+            return lockedTarget;
+        }
+
         AABB searchBox = player.getBoundingBox().inflate(range);
-        LivingEntity best = null;
-        double bestDistSq = Double.MAX_VALUE;
+        LivingEntity bestTarget = null;
+        double bestDistanceSq = Double.MAX_VALUE;
 
         for (LivingEntity living : player.level().getEntitiesOfClass(LivingEntity.class, searchBox)) {
-            if (living == player || !living.isAlive() || living.isSpectator()) {
+            if (!isValidTarget(player, living, maxDistSq) || !player.hasLineOfSight(living)) {
                 continue;
             }
             double distSq = player.distanceToSqr(living);
-            if (distSq <= range * range && distSq < bestDistSq) {
-                bestDistSq = distSq;
-                best = living;
+            if (distSq < bestDistanceSq) {
+                bestDistanceSq = distSq;
+                bestTarget = living;
             }
         }
-        return best;
+
+        lockedTarget = bestTarget;
+        return bestTarget;
     }
 
-    private int findMaceSlot(Player player) {
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.is(Items.MACE)) {
-                return slot;
-            }
+    private boolean isValidTarget(Player player, LivingEntity entity, double maxDistSq) {
+        if (entity == null || !entity.isAlive() || entity.isSpectator() || entity == player) {
+            return false;
         }
-        return -1;
+        return player.distanceToSqr(entity) <= maxDistSq;
     }
 
-    private void restoreSlotIfNeeded(Player player, boolean restoreSlot) {
-        if (restoreSlot && swappedToMace && previousSlot >= 0 && previousSlot < 9) {
-            player.getInventory().setSelectedSlot(previousSlot);
-        }
+    private float smoothAngle(float current, float target, float factor) {
+        float delta = Mth.wrapDegrees(target - current);
+        return current + delta * factor;
     }
 }
