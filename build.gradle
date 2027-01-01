@@ -13,7 +13,8 @@ base {
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     // Loom 1.19's non-remapping mode uses the standard Java dependency configurations.
-    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // بدّل هذا السطر برقم Fabric API الصحيح الخاص بـ 26.2
     implementation 'net.fabricmc.fabric-api:fabric-api:0.169.3+26.4'
 }
 
