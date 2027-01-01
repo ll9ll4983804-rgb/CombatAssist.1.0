@@ -4,8 +4,8 @@ import com.combatassist.config.CombatAssistConfig;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 
 public class CombatAssistCommand {
@@ -19,15 +19,16 @@ public class CombatAssistCommand {
                 .then(ClientCommands.literal("reload")
                         .executes(ctx -> {
                             CombatAssistConfig.load();
-                            ctx.getSource().sendFeedback(Component.literal("Config reloaded"));
+                            sendFeedback(ctx.getSource(), "Config reloaded");
                             return 1;
                         }))
                 .then(ClientCommands.literal("aimbot")
                         .executes(ctx -> {
                             CombatAssistConfig cfg = CombatAssistConfig.get();
                             cfg.toggleAimbot();
-                            ctx.getSource().sendFeedback(
-                                    Component.literal("Aimbot: " + (cfg.aimbotEnabled ? "ON" : "OFF"))
+                            sendFeedback(
+                                    ctx.getSource(),
+                                    "Aimbot: " + (cfg.aimbotEnabled ? "ON" : "OFF")
                             );
                             return 1;
                         }))
@@ -35,8 +36,9 @@ public class CombatAssistCommand {
                         .executes(ctx -> {
                             CombatAssistConfig cfg = CombatAssistConfig.get();
                             cfg.toggleAutoMace();
-                            ctx.getSource().sendFeedback(
-                                    Component.literal("AutoMace: " + (cfg.autoMaceEnabled ? "ON" : "OFF"))
+                            sendFeedback(
+                                    ctx.getSource(),
+                                    "AutoMace: " + (cfg.autoMaceEnabled ? "ON" : "OFF")
                             );
                             return 1;
                         }))
@@ -47,20 +49,26 @@ public class CombatAssistCommand {
                                     CombatAssistConfig cfg = CombatAssistConfig.get();
                                     cfg.targetRange = value;
                                     cfg.clampAndSave();
-                                    ctx.getSource().sendFeedback(
-                                            Component.literal("Target range set to: " + cfg.targetRange)
+                                    sendFeedback(
+                                            ctx.getSource(),
+                                            "Target range set to: " + cfg.targetRange
                                     );
                                     return 1;
                                 })))
                 .then(ClientCommands.literal("status")
                         .executes(ctx -> {
                             CombatAssistConfig cfg = CombatAssistConfig.get();
-                            ctx.getSource().sendFeedback(Component.literal(
+                            sendFeedback(
+                                    ctx.getSource(),
                                     "Aimbot=" + cfg.aimbotEnabled
                                             + ", AutoMace=" + cfg.autoMaceEnabled
                                             + ", Range=" + cfg.targetRange
-                            ));
+                            );
                             return 1;
                         })));
+    }
+
+    private static void sendFeedback(FabricClientCommandSource source, String message) {
+        source.sendFeedback(Component.literal(message));
     }
 }
