@@ -12,6 +12,7 @@ public class AutoMaceController {
     private static final double DEFAULT_RANGE = 4.5;
     private static final int REVERT_DELAY_TICKS = 6;
     private static final int ATTACK_COOLDOWN_TICKS = 2;
+    private static final float MIN_FALL_DISTANCE = 1.6F;
 
     private boolean enabled = false;
     private int previousSlot = -1;
@@ -98,13 +99,14 @@ public class AutoMaceController {
         boolean holdingWindCharge = player.getMainHandItem().is(Items.WIND_CHARGE)
                 || player.getOffhandItem().is(Items.WIND_CHARGE);
 
-        boolean falling = !player.onGround()
+        boolean highEnoughFall = !player.onGround()
                 && !player.isInWater()
                 && !player.onClimbable()
                 && !player.isPassenger()
-                && (player.fallDistance > 0.0F || player.getDeltaMovement().y < 0.0);
+                && player.fallDistance >= MIN_FALL_DISTANCE
+                && player.getDeltaMovement().y < -0.15;
 
-        return falling || holdingWindCharge;
+        return highEnoughFall || holdingWindCharge;
     }
 
     private LivingEntity findTargetInRange(Player player, double range) {
