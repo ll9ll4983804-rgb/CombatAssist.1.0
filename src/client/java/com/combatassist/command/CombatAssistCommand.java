@@ -69,6 +69,8 @@ public class CombatAssistCommand {
     }
 
     private static void sendFeedback(FabricClientCommandSource source, String message) {
-        source.sendFeedback(Component.literal(message));
+        if (source.getPlayer() != null) {
+            source.getPlayer().displayClientMessage(Component.literal(message), false);
+        }
     }
 }
