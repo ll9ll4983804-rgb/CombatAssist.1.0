@@ -30,15 +30,15 @@ public class CombatAssistClientKeybinds implements ClientModInitializer {
         registered = true;
 
         toggleAutoMace = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.combatassist.toggle_automace", InputConstants.Type.KEYBOARD,
+                new KeyMapping("key.combatassist.toggle_automace", InputConstants.Type.KEYSYM,
                         InputConstants.KEY_R, CATEGORY));
 
         toggleAimbot = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.combatassist.toggle_aimbot", InputConstants.Type.KEYBOARD,
+                new KeyMapping("key.combatassist.toggle_aimbot", InputConstants.Type.KEYSYM,
                         InputConstants.KEY_G, CATEGORY));
 
         toggleAutoShield = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.combatassist.toggle_autoshield", InputConstants.Type.KEYBOARD,
+                new KeyMapping("key.combatassist.toggle_autoshield", InputConstants.Type.KEYSYM,
                         InputConstants.KEY_H, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
