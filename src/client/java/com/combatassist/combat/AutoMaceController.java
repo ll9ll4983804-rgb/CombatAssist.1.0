@@ -1,6 +1,7 @@
 package com.combatassist.combat;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -9,9 +10,8 @@ import net.minecraft.world.phys.AABB;
 
 public class AutoMaceController {
     private static final double DEFAULT_RANGE = 4.5;
-    private static final double STRIKE_RANGE = 3.0;
     private static final int REVERT_DELAY_TICKS = 6;
-    private static final int ATTACK_COOLDOWN_TICKS = 10;
+    private static final int ATTACK_COOLDOWN_TICKS = 2;
 
     private boolean enabled = false;
     private int previousSlot = -1;
@@ -64,7 +64,7 @@ public class AutoMaceController {
         double effectiveRange = range > 0.0 ? range : DEFAULT_RANGE;
         int maceSlot = findMaceSlot(player);
         LivingEntity target = findTargetInRange(player, effectiveRange);
-        boolean shouldSwap = maceSlot != -1 && isFallingForMace(player) && target != null;
+        boolean shouldSwap = maceSlot != -1 && canTriggerMace(player) && target != null;
 
         if (shouldSwap) {
             int currentSlot = player.getInventory().getSelectedSlot();
@@ -75,11 +75,9 @@ public class AutoMaceController {
             player.getInventory().setSelectedSlot(maceSlot);
             revertCountdown = REVERT_DELAY_TICKS;
 
-            if (attackCooldown == 0
-                    && player.distanceToSqr(target) <= STRIKE_RANGE * STRIKE_RANGE
-                    && player.hasLineOfSight(target)
-                    && player.getAttackStrengthScale(0.5F) >= 0.9F) {
+            if (attackCooldown == 0 && player.hasLineOfSight(target)) {
                 client.gameMode.attack(player, target);
+                player.swing(InteractionHand.MAIN_HAND);
                 attackCooldown = ATTACK_COOLDOWN_TICKS;
             }
             return;
@@ -97,13 +95,17 @@ public class AutoMaceController {
         }
     }
 
-    private boolean isFallingForMace(Player player) {
-        return !player.onGround()
+    private boolean canTriggerMace(Player player) {
+        boolean holdingWindCharge = player.getMainHandItem().is(Items.WIND_CHARGE)
+                || player.getOffhandItem().is(Items.WIND_CHARGE);
+
+        boolean falling = !player.onGround()
                 && !player.isInWater()
                 && !player.onClimbable()
                 && !player.isPassenger()
-                && player.fallDistance > 1.2F
-                && player.getDeltaMovement().y < -0.08;
+                && (player.fallDistance > 0.0F || player.getDeltaMovement().y < 0.0);
+
+        return falling || holdingWindCharge;
     }
 
     private LivingEntity findTargetInRange(Player player, double range) {
