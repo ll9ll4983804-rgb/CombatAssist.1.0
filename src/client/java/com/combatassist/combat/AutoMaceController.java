@@ -77,7 +77,6 @@ public class AutoMaceController {
 
             if (attackCooldown == 0 && player.hasLineOfSight(target)) {
                 client.gameMode.attack(player, target);
-                player.swing(InteractionHand.MAIN_HAND);
                 attackCooldown = ATTACK_COOLDOWN_TICKS;
             }
             return;
