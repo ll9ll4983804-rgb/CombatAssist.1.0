@@ -96,17 +96,12 @@ public class AutoMaceController {
     }
 
     private boolean canTriggerMace(Player player) {
-        boolean holdingWindCharge = player.getMainHandItem().is(Items.WIND_CHARGE)
-                || player.getOffhandItem().is(Items.WIND_CHARGE);
-
-        boolean highEnoughFall = !player.onGround()
+        return !player.onGround()
                 && !player.isInWater()
                 && !player.onClimbable()
                 && !player.isPassenger()
                 && player.fallDistance >= MIN_FALL_DISTANCE
                 && player.getDeltaMovement().y < -0.15;
-
-        return highEnoughFall || holdingWindCharge;
     }
 
     private LivingEntity findTargetInRange(Player player, double range) {
