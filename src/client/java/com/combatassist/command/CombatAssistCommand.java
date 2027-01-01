@@ -1,5 +1,6 @@
 package com.combatassist.command;
 
+import com.combatassist.CombatAssistClient;
 import com.combatassist.config.CombatAssistConfig;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -61,8 +62,10 @@ public class CombatAssistCommand {
 
     private static void sendFeedback(String message) {
         Minecraft client = Minecraft.getInstance();
-        if (client.gui != null) {
-            client.gui.getChat().addMessage(Component.literal(message));
+        if (client.player != null) {
+            client.player.sendSystemMessage(Component.literal(message));
+            return;
         }
+        CombatAssistClient.LOGGER.info(message);
     }
 }
